@@ -1019,6 +1019,22 @@ class OverallMedalTallyTest(TestCase):
         self.assertContains(resp_2027, 'Overall Tally 2027')
         self.assertNotContains(resp_2027, 'Overall Tally 2026')
 
+    def test_overall_tally_displays_all_sports_and_cultural_columns_even_without_competitions(self):
+        from teams.models import Team
+        Competition.objects.all().delete()
+        Team.objects.create(name='Phoenix', status=Team.Status.APPROVED, created_by=self.admin, color_theme='#2563eb')
+
+        resp = self.client.get(reverse('overall_medal_tally'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Phoenix')
+        self.assertContains(resp, 'Basketball')
+        self.assertContains(resp, 'On the Spot Poster Making')
+        self.assertContains(resp, 'Vocal Solo (Kundiman)')
+        self.assertContains(resp, 'Folk Dance')
+        self.assertContains(resp, 'Festival Dance Competition')
+        self.assertContains(resp, 'style="width:48px;min-width:48px;max-width:48px;"')
+        self.assertContains(resp, 'style="left:48px;"')
+
     def test_per_competition_page_links_to_overall(self):
         response = self.client.get(reverse('medal_tally', args=[self.judged.id]))
         self.assertEqual(response.status_code, 200)

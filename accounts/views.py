@@ -182,14 +182,14 @@ def guest_viewer(request):
         if c.kind != Competition.Kind.CULTURAL and (c.status == 'ACTIVE' or c.show_results)
     ]
 
-    tally = compute_overall_medal_tally(competitions_qs)
-    target_years = [selected_year] if selected_year else sorted(available_years)
+    tally_cat = '' if category == 'all' else category
+    tally = compute_overall_medal_tally(competitions_qs, category=tally_cat)
+    target_years = [selected_year] if selected_year else (sorted(available_years) or [timezone.localdate().year])
     yearly_tallies = []
     for yr in target_years:
         yr_ids = [c.id for c in competitions if _comp_year(c.start_date) == yr]
-        if not yr_ids:
-            continue
-        yr_tally = compute_overall_medal_tally(competitions_qs.filter(id__in=yr_ids))
+        yr_qs = competitions_qs.filter(id__in=yr_ids) if yr_ids else competitions_qs.none()
+        yr_tally = compute_overall_medal_tally(yr_qs, category=tally_cat)
         if (yr_tally['sports_matrix']['columns'] and yr_tally['sports_matrix']['rows']) or yr_tally['rows']:
             yearly_tallies.append({'year': yr, 'tally': yr_tally})
 

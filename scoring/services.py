@@ -555,32 +555,61 @@ def compute_partial_match_tally(competitions=None, medal_lookup=None):
     return {'rows': rows, 'totals': totals}
 
 
-def build_sports_tally_matrix(competitions):
-    """Build a matrix with all sports as columns and teams/delegations as rows,
-    tallying medals, points, and completed match W-L-D records per sport plus totals.
+def build_sports_tally_matrix(competitions, category=''):
+    """Build a unified tally matrix with all sports and socio-cultural events as columns
+    and all approved teams/delegations as rows, even when no competition has been created yet.
     """
+    from competitions.models import STATIC_CULTURAL_CATALOG, cultural_subtype_labels
     from sports.models import Match, MatchEntry, SportType, SportsEvent
-    from sports.services import event_podium
+    from sports.services import PALARO_STATIC_EVENTS, event_podium
     from teams.models import Team
 
     sports_comps = [c for c in competitions if c.kind != Competition.Kind.CULTURAL]
-    if not sports_comps:
-        return {'columns': [], 'rows': [], 'column_totals': [], 'grand_totals': {}}
+    cultural_comps = [c for c in competitions if c.kind == Competition.Kind.CULTURAL]
 
     comp_ids = [c.id for c in sports_comps]
     events = list(
         SportsEvent.objects.filter(competition_id__in=comp_ids)
         .select_related('competition', 'sport_type')
-    )
+    ) if comp_ids else []
 
-    sport_map = OrderedDict()
-    for st in SportType.objects.filter(is_active=True).order_by('name'):
-        sport_map[st.id] = {'id': st.id, 'name': st.name}
-    for ev in sorted(events, key=lambda e: e.sport_type.name.lower()):
-        if ev.sport_type_id not in sport_map:
-            sport_map[ev.sport_type_id] = {'id': ev.sport_type_id, 'name': ev.sport_type.name}
+    col_map = OrderedDict()
+    sport_id_to_col = {}
+    sport_name_to_col = {}
 
-    columns = list(sport_map.values())
+    if category != 'cultural':
+        for st in SportType.objects.filter(is_active=True).order_by('name'):
+            col_key = ('sport', st.id)
+            col_map[col_key] = {'id': col_key, 'name': st.name, 'kind': 'sports'}
+            sport_id_to_col[st.id] = col_key
+            sport_name_to_col[st.name.strip().lower()] = col_key
+        for ev in sorted(events, key=lambda e: e.sport_type.name.lower()):
+            if ev.sport_type_id not in sport_id_to_col:
+                col_key = ('sport', ev.sport_type_id)
+                col_map[col_key] = {'id': col_key, 'name': ev.sport_type.name, 'kind': 'sports'}
+                sport_id_to_col[ev.sport_type_id] = col_key
+                sport_name_to_col[ev.sport_type.name.strip().lower()] = col_key
+        for item in sorted(PALARO_STATIC_EVENTS, key=lambda x: x['sport_type'].lower()):
+            sname = item['sport_type'].strip()
+            if sname.lower() not in sport_name_to_col:
+                col_key = ('sport_static', sname.lower())
+                col_map[col_key] = {'id': col_key, 'name': sname, 'kind': 'sports'}
+                sport_name_to_col[sname.lower()] = col_key
+
+    if category != 'sports':
+        static_labels = cultural_subtype_labels()
+        for _main_name, items in STATIC_CULTURAL_CATALOG:
+            for slug, label in items:
+                col_key = ('cultural', slug)
+                col_map[col_key] = {'id': col_key, 'name': label, 'kind': 'cultural'}
+        for comp in cultural_comps:
+            slug = (comp.cultural_event_type or '').strip()
+            col_key = ('cultural', slug) if slug else ('cultural_comp', comp.id)
+            if col_key not in col_map:
+                label = static_labels.get(slug, comp.name) if slug else comp.name
+                col_map[col_key] = {'id': col_key, 'name': label, 'kind': 'cultural'}
+
+    columns = list(col_map.values())
     if not columns:
         return {'columns': [], 'rows': [], 'column_totals': [], 'grand_totals': {}}
 
@@ -628,54 +657,80 @@ def build_sports_tally_matrix(competitions):
         )
 
     # Accumulate confirmed sports medals & points per (team, sport_type).
-    points_by_comp = {c.id: medal_points_for(c) for c in sports_comps}
-    for ev in events:
-        pmap = points_by_comp.get(ev.competition_id) or {}
-        for entry, medal in event_podium(ev):
-            atype = SPORT_MEDAL_TO_AWARD.get(medal)
-            if atype is None:
+    if category != 'cultural' and events:
+        points_by_comp = {c.id: medal_points_for(c) for c in sports_comps}
+        for ev in events:
+            col_key = sport_id_to_col.get(ev.sport_type_id)
+            if col_key is None:
                 continue
-            key, name = contestant_identity(team=entry.team, participant=entry.participant)
-            dept = entry.team.department if entry.team_id else ''
-            color = entry.team.color_theme if entry.team_id else ''
-            bucket = _ensure_row(key, name, department=dept, color_theme=color)
-            cell = bucket['cells'].setdefault(ev.sport_type_id, _blank_cell())
-            if atype == Award.Type.GOLD_MEDAL:
-                cell['gold'] += 1
-            elif atype == Award.Type.SILVER_MEDAL:
-                cell['silver'] += 1
-            elif atype == Award.Type.BRONZE_MEDAL:
-                cell['bronze'] += 1
-            cell['points'] += pmap.get(atype, Decimal('0'))
+            pmap = points_by_comp.get(ev.competition_id) or {}
+            for entry, medal in event_podium(ev):
+                atype = SPORT_MEDAL_TO_AWARD.get(medal)
+                if atype is None:
+                    continue
+                key, name = contestant_identity(team=entry.team, participant=entry.participant)
+                dept = entry.team.department if entry.team_id else ''
+                color = entry.team.color_theme if entry.team_id else ''
+                bucket = _ensure_row(key, name, department=dept, color_theme=color)
+                cell = bucket['cells'].setdefault(col_key, _blank_cell())
+                if atype == Award.Type.GOLD_MEDAL:
+                    cell['gold'] += 1
+                elif atype == Award.Type.SILVER_MEDAL:
+                    cell['silver'] += 1
+                elif atype == Award.Type.BRONZE_MEDAL:
+                    cell['bronze'] += 1
+                cell['points'] += pmap.get(atype, Decimal('0'))
 
-    # Accumulate completed match W-L-D records per (team, sport_type) (excluding byes).
-    completed_entries = list(
-        MatchEntry.objects.filter(
-            match__event__competition_id__in=comp_ids,
-            match__status=Match.Status.COMPLETED,
+        # Accumulate completed match W-L-D records per (team, sport_type) (excluding byes).
+        completed_entries = list(
+            MatchEntry.objects.filter(
+                match__event__competition_id__in=comp_ids,
+                match__status=Match.Status.COMPLETED,
+            )
+            .select_related('team', 'participant__team_membership__team', 'match__event')
         )
-        .select_related('team', 'participant__team_membership__team', 'match__event')
-    )
-    entries_per_match = {}
-    for me in completed_entries:
-        entries_per_match.setdefault(me.match_id, []).append(me)
+        entries_per_match = {}
+        for me in completed_entries:
+            entries_per_match.setdefault(me.match_id, []).append(me)
 
-    for match_entries in entries_per_match.values():
-        if len(match_entries) < 2:
-            continue
-        for me in match_entries:
-            key, name = contestant_identity(team=me.team, participant=me.participant)
-            dept = me.team.department if me.team_id else ''
-            color = me.team.color_theme if me.team_id else ''
-            bucket = _ensure_row(key, name, department=dept, color_theme=color)
-            cell = bucket['cells'].setdefault(me.match.event.sport_type_id, _blank_cell())
-            if me.is_winner:
-                cell['wins'] += 1
-            elif me.is_draw:
-                cell['draws'] += 1
-            else:
-                cell['losses'] += 1
-            cell['played'] += 1
+        for match_entries in entries_per_match.values():
+            if len(match_entries) < 2:
+                continue
+            for me in match_entries:
+                col_key = sport_id_to_col.get(me.match.event.sport_type_id)
+                if col_key is None:
+                    continue
+                key, name = contestant_identity(team=me.team, participant=me.participant)
+                dept = me.team.department if me.team_id else ''
+                color = me.team.color_theme if me.team_id else ''
+                bucket = _ensure_row(key, name, department=dept, color_theme=color)
+                cell = bucket['cells'].setdefault(col_key, _blank_cell())
+                if me.is_winner:
+                    cell['wins'] += 1
+                elif me.is_draw:
+                    cell['draws'] += 1
+                else:
+                    cell['losses'] += 1
+                cell['played'] += 1
+
+    # Accumulate Socio Cultural medals & points per (team/delegation, cultural event).
+    if category != 'sports' and cultural_comps:
+        for comp in cultural_comps:
+            slug = (comp.cultural_event_type or '').strip()
+            col_key = ('cultural', slug) if slug else ('cultural_comp', comp.id)
+            if col_key not in col_map:
+                continue
+            comp_medals = list(_award_medals(comp)) + list(_standings_medals(comp))
+            for key, name, atype, _source, pts, _recipient, _prov in comp_medals:
+                bucket = _ensure_row(key, name)
+                cell = bucket['cells'].setdefault(col_key, _blank_cell())
+                if atype == Award.Type.GOLD_MEDAL:
+                    cell['gold'] += 1
+                elif atype == Award.Type.SILVER_MEDAL:
+                    cell['silver'] += 1
+                elif atype == Award.Type.BRONZE_MEDAL:
+                    cell['bronze'] += 1
+                cell['points'] += pts
 
     matrix_rows = []
     for bucket in row_buckets.values():
@@ -758,7 +813,7 @@ def build_sports_tally_matrix(competitions):
     }
 
 
-def compute_overall_medal_tally(competitions=None):
+def compute_overall_medal_tally(competitions=None, category=''):
     """Aggregate medals across competitions into one system-wide tally.
 
     Every competition is merged so the same delegation accumulates medals from
@@ -811,7 +866,7 @@ def compute_overall_medal_tally(competitions=None):
 
     medal_lookup = {row['key']: row for row in rows if 'key' in row}
     partial = compute_partial_match_tally(queryset, medal_lookup=medal_lookup)
-    sports_matrix = build_sports_tally_matrix(queryset)
+    sports_matrix = build_sports_tally_matrix(queryset, category=category)
 
     totals = {
         'gold': sum(row['gold'] for row in rows),

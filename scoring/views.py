@@ -1363,15 +1363,15 @@ def overall_medal_tally(request):
 
     filtered_list = [c for c in comp_list if _competition_year(c) == selected_year] if selected_year else comp_list
     filtered_competitions = competitions.filter(id__in=[c.id for c in filtered_list])
-    tally = compute_overall_medal_tally(filtered_competitions)
+    tally = compute_overall_medal_tally(filtered_competitions, category=category)
 
-    target_years = [selected_year] if selected_year else available_years
+    from django.utils import timezone as dj_timezone
+    target_years = [selected_year] if selected_year else (available_years or [dj_timezone.localdate().year])
     yearly_tallies = []
     for yr in target_years:
         yr_ids = [c.id for c in comp_list if _competition_year(c) == yr]
-        if not yr_ids:
-            continue
-        yr_tally = compute_overall_medal_tally(competitions.filter(id__in=yr_ids))
+        yr_qs = competitions.filter(id__in=yr_ids) if yr_ids else competitions.none()
+        yr_tally = compute_overall_medal_tally(yr_qs, category=category)
         if (yr_tally['sports_matrix']['columns'] and yr_tally['sports_matrix']['rows']) or yr_tally['rows']:
             yearly_tallies.append({'year': yr, 'tally': yr_tally})
 

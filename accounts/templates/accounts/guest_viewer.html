@@ -252,7 +252,7 @@
                 <div class="flex items-center justify-between border-b border-slate-200/80 bg-paper/60 px-5 py-3">
                     <h3 class="font-display text-lg font-semibold text-ink">Overall Tally {{ yt.year }}</h3>
                     {% if yt.tally.sports_matrix.columns %}
-                    <span class="rounded-full bg-moss px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-pine-deep">{{ yt.tally.sports_matrix.columns|length }} Sports</span>
+                    <span class="rounded-full bg-moss px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-pine-deep">{{ yt.tally.sports_matrix.columns|length }} {% if category == 'sports' %}Sports{% elif category == 'cultural' %}Cultural Events{% else %}Events{% endif %}</span>
                     {% endif %}
                 </div>
                 {% if yt.tally.sports_matrix.columns and yt.tally.sports_matrix.rows %}
@@ -260,8 +260,8 @@
                     <table class="w-full border-collapse text-left text-xs sm:text-sm">
                         <thead>
                             <tr class="border-b border-slate-200 bg-paper/90 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                                <th class="sticky left-0 z-20 w-12 border-r border-slate-200/80 bg-paper px-3 py-3 text-center">#</th>
-                                <th class="sticky left-12 z-20 min-w-[165px] border-r border-slate-200 bg-paper px-4 py-3">Team / Dept</th>
+                                <th class="sticky left-0 z-20 border-r border-slate-200/80 bg-paper px-2 py-3 text-center" style="width:48px;min-width:48px;max-width:48px;">#</th>
+                                <th class="sticky z-20 min-w-[165px] border-r border-slate-200 bg-paper px-4 py-3" style="left:48px;">Team / Dept</th>
                                 {% for col in yt.tally.sports_matrix.columns %}
                                 <th class="min-w-[92px] whitespace-nowrap border-r border-slate-100 px-3 py-3 text-center">{{ col.name }}</th>
                                 {% endfor %}
@@ -274,8 +274,8 @@
                         <tbody class="divide-y divide-slate-100">
                             {% for row in yt.tally.sports_matrix.rows %}
                             <tr class="hover:bg-paper/70">
-                                <td class="sticky left-0 z-10 border-r border-slate-200/80 bg-white px-3 py-3 text-center font-display text-sm font-bold tabular-nums text-ink">{{ row.rank }}</td>
-                                <td class="sticky left-12 z-10 border-r border-slate-200 bg-white px-4 py-3">
+                                <td class="sticky left-0 z-10 border-r border-slate-200/80 bg-white px-2 py-3 text-center font-display text-sm font-bold tabular-nums text-ink" style="width:48px;min-width:48px;max-width:48px;">{{ row.rank }}</td>
+                                <td class="sticky z-10 border-r border-slate-200 bg-white px-4 py-3" style="left:48px;">
                                     <div class="flex items-center gap-2">
                                         <span class="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/10" style="background: {{ row.color_theme|default:'#116b3b' }};"></span>
                                         <p class="truncate font-bold text-ink">{{ row.name }}</p>
