@@ -14,7 +14,7 @@
                     <p class="records-kicker">Competition standings</p>
                     {% if tally.rows %}
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/35 bg-emerald-400/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-100">
-                        {% if competition.status == 'COMPLETED' %}Official Tally{% else %}Provisional Tally{% endif %}
+                        {% if competition.status == 'COMPLETED' and not tally.provisional %}Official Tally{% else %}Provisional Tally{% endif %}
                     </span>
                     {% elif overall.partial_rows %}
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-100">
@@ -30,9 +30,12 @@
                     Standings reflect official medal awards, event podiums, and verified match win&ndash;loss records.
                 </p>
                 <div class="mt-4 flex flex-wrap gap-2 text-xs font-semibold tabular-nums">
+                    {% if competition.kind != 'CULTURAL' %}<span class="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-white">{% include "scoring/partials/sports_placement_scale.html" %}</span>{% endif %}
+                    {% if competition.kind != 'SPORTS' %}
                     <span class="rounded-full border border-amber-200/30 bg-white/10 px-3 py-1.5 text-amber-100">Gold &middot; {{ competition.gold_points|floatformat:"-2" }} pts</span>
                     <span class="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-slate-100">Silver &middot; {{ competition.silver_points|floatformat:"-2" }} pts</span>
                     <span class="rounded-full border border-orange-200/30 bg-white/10 px-3 py-1.5 text-orange-100">Bronze &middot; {{ competition.bronze_points|floatformat:"-2" }} pts</span>
+                    {% endif %}
                 </div>
             </div>
             <div class="flex flex-wrap gap-2.5">

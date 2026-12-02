@@ -203,7 +203,7 @@ class CompetitionViewTest(TestCase):
         self.assertEqual(self.competition.name, 'Comp')
         self.assertNotEqual(self.competition.kind, 'CULTURAL')
 
-    def test_edit_competition_updates_medal_points(self):
+    def test_edit_sports_competition_uses_standard_placement_points(self):
         data = {
             'title': 'Comp', 'description': 'new',
             'start_date': '2026-03-01 00:00:00', 'end_date': '2026-03-02 00:00:00',
@@ -213,7 +213,8 @@ class CompetitionViewTest(TestCase):
         self.client.post(reverse('edit_competition', args=[self.competition.id]), data)
         self.competition.refresh_from_db()
         self.assertEqual(self.competition.kind, 'SPORTS')
-        self.assertEqual(self.competition.gold_points, Decimal('20'))
+        self.assertEqual(self.competition.gold_points, Decimal('10'))
+        self.assertEqual(self.competition.silver_points, Decimal('7'))
         self.assertEqual(self.competition.bronze_points, Decimal('5'))
 
     def test_create_round_saves_criterion_weights(self):

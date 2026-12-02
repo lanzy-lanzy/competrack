@@ -13,7 +13,7 @@ from .models import (
     Competition, Round, Criterion, CulturalMainType, CulturalSubType,
     STATIC_CULTURAL_LABELS, cultural_subtype_groups, cultural_subtype_labels,
 )
-from scoring.services import calculate_rankings
+from scoring.services import SPORT_PLACEMENT_POINTS, calculate_rankings
 from django.db.models import Count, Exists, OuterRef, Q
 from django.db.models.functions import Lower
 from sports.models import SportsEvent, SportType, Venue
@@ -112,6 +112,8 @@ def _subtype_form_context(kind, selected):
 
 def _medal_points(post):
     """Fields shared by create/edit competition forms for the medal tally."""
+    if post.get('kind') == Competition.Kind.SPORTS:
+        return dict(zip(('gold_points', 'silver_points', 'bronze_points'), SPORT_PLACEMENT_POINTS[:3]))
     return {
         'gold_points': _parse_decimal(post.get('gold_points'), Decimal('10')),
         'silver_points': _parse_decimal(post.get('silver_points'), Decimal('5')),

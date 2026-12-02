@@ -18,8 +18,16 @@ MEDAL_POINTS = {
 COUNTED_STATUSES = ('SUBMITTED', 'VERIFIED')
 
 
+SPORT_PLACEMENT_POINTS = (10, 7, 5, 3, 2, 1)
+
+
 def medal_points_for(competition):
     """Per-competition gold/silver/bronze point values, falling back to defaults."""
+    if competition is not None and competition.kind == Competition.Kind.SPORTS:
+        return {
+            SPORT_MEDAL_TO_AWARD[medal]: SPORT_PLACEMENT_POINTS[index]
+            for index, medal in enumerate(PODIUM_ORDER)
+        }
     if competition is None:
         return dict(MEDAL_POINTS)
     return {
@@ -104,22 +112,63 @@ def _award_medals(competition):
         yield key, name, atype, 'award', points_map[atype], recipient.participant, False
 
 
-def _sports_medals(competition):
-    """Yield sport-event podiums; every match of the event must be decided.
+def _sports_placements(event):
+    """Return scoring placements, preserving the event's actual medal decisions."""
+    from sports.services import compute_standings, event_podium
+    from sports.workflow import identity, proposed_podium
 
-    Only coordinator-confirmed event awards enter the tally, even when the
-    wider competition is still running.
-    """
-    from sports.services import event_podium
+    if event.status == 'CANCELLED':
+        return []
+    provisional = not event.confirmed_at
+    if provisional:
+        try:
+            podium = proposed_podium(event)
+        except ValueError:
+            podium = []
+    else:
+        podium = event_podium(event)
 
-    points_map = medal_points_for(competition)
+    placements = []
+    placed = set()
+    for entry, medal in podium:
+        rank = PODIUM_ORDER.index(medal) + 1
+        placements.append((entry, SPORT_MEDAL_TO_AWARD[medal], SPORT_PLACEMENT_POINTS[rank - 1], provisional))
+        placed.add(identity(entry))
+
+    standings = compute_standings(event) if podium or event.format in (
+        'ROUND_ROBIN', 'BEST_OF', 'LEAGUE', 'GROUP_STAGE',
+    ) else []
+    rows = [row for row in standings if row['played'] and (podium or 'total_points' in row)]
+    partial = compute_partial_match_tally(event=event)['rows']
+    # Group-stage nonqualifiers can be absent from the knockout standings.
+    # Rank them after knockout contestants using their played matches.
+    ranked = placed.copy()
+    for group in (rows, partial):
+        remaining = [row for row in group if identity(row['entry']) not in ranked]
+        previous_rank = None
+        for row in remaining:
+            if row['rank'] != previous_rank:
+                place = len(ranked) + 1
+                if place > len(SPORT_PLACEMENT_POINTS):
+                    return placements
+                previous_rank = row['rank']
+            entry = row['entry']
+            ranked.add(identity(entry))
+            medal = None
+            if not podium and place <= 3 and (place < 3 or event.bronze_policy != 'NONE'):
+                medal = SPORT_MEDAL_TO_AWARD[PODIUM_ORDER[place - 1]]
+            placements.append((entry, medal, SPORT_PLACEMENT_POINTS[place - 1], provisional))
+    return placements
+
+
+def _sports_medals(competition, event_placements=None):
     for event in competition.sport_events.all():
-        for entry, medal in event_podium(event):
-            atype = SPORT_MEDAL_TO_AWARD.get(medal)
-            if atype is None:
-                continue
+        placements = _sports_placements(event)
+        if event_placements is not None:
+            event_placements[event.pk] = placements
+        for entry, medal, points, provisional in placements:
             key, name = contestant_identity(team=entry.team, participant=entry.participant)
-            yield key, name, atype, 'sports', points_map[atype], entry.participant, False
+            yield key, name, medal, 'sports', points, entry.participant, provisional
 
 
 def _has_manual_medal_awards(competition):
@@ -230,7 +279,7 @@ def _accumulate(medals, track_sources=False):
             row['bronze'] += 1
         row['points'] += points
         row['provisional'] = row['provisional'] or provisional
-        if track_sources:
+        if track_sources and atype is not None:
             row.setdefault('sources', {})
             row['sources'][source] = row['sources'].get(source, 0) + 1
 
@@ -410,6 +459,7 @@ def compute_medal_tally(competition):
     return {
         'rows': rows,
         'champion': rows[0] if rows else None,
+        'provisional': any(row['provisional'] for row in rows),
         'team_rows': team_rows,
         'individuals': individuals,
         'chart_max_medals': chart_max_medals,
@@ -418,18 +468,21 @@ def compute_medal_tally(competition):
     }
 
 
-def compute_partial_match_tally(competitions=None, medal_lookup=None):
+def compute_partial_match_tally(competitions=None, medal_lookup=None, *, event=None):
     """Aggregate win/loss/draw standings from completed matches across competitions.
 
     Gives organizers a live partial tally whenever match results have been
     recorded, even before an event finishes or awards its final medals.
     """
+    from django.db.models import Count
     from sports.models import Match, MatchEntry
     from teams.models import Team
 
-    entries = MatchEntry.objects.filter(
-        match__status=Match.Status.COMPLETED,
-    ).select_related(
+    matches = Match.objects.filter(status=Match.Status.COMPLETED).exclude(event__status='CANCELLED')
+    if event is not None:
+        matches = matches.filter(event=event)
+    matches = matches.annotate(num_entries=Count('entries')).filter(num_entries=2)
+    entries = MatchEntry.objects.filter(match__in=matches.values('pk')).select_related(
         'team', 'participant', 'match', 'match__event', 'match__event__competition',
     )
     if competitions is not None:
@@ -472,6 +525,7 @@ def compute_partial_match_tally(competitions=None, medal_lookup=None):
             continue
 
         bucket = buckets.setdefault(key, {
+            'entry': entry,
             'key': key,
             'name': name,
             'kind': kind,
@@ -504,6 +558,7 @@ def compute_partial_match_tally(competitions=None, medal_lookup=None):
         win_pct = round((bucket['wins'] / played) * 100, 1) if played else 0.0
         medal_row = (medal_lookup or {}).get(bucket['key'])
         rows.append({
+            'entry': bucket['entry'],
             'key': bucket['key'],
             'name': bucket['name'],
             'kind': bucket['kind'],
@@ -538,7 +593,7 @@ def compute_partial_match_tally(competitions=None, medal_lookup=None):
     prev_sig = None
     rank = 0
     for idx, row in enumerate(rows, start=1):
-        sig = (row['wins'], row['losses'], row['draws'])
+        sig = (row['wins'], row['win_pct'], row['losses'], row['draws'], row['points_for'])
         if sig != prev_sig:
             rank = idx
             prev_sig = sig
@@ -555,13 +610,13 @@ def compute_partial_match_tally(competitions=None, medal_lookup=None):
     return {'rows': rows, 'totals': totals}
 
 
-def build_sports_tally_matrix(competitions, category=''):
+def build_sports_tally_matrix(competitions, category='', *, event_placements=None):
     """Build a unified tally matrix with all sports and socio-cultural events as columns
     and all approved teams/delegations as rows, even when no competition has been created yet.
     """
     from competitions.models import STATIC_CULTURAL_CATALOG, cultural_subtype_labels
     from sports.models import Match, MatchEntry, SportType, SportsEvent
-    from sports.services import PALARO_STATIC_EVENTS, event_podium
+    from sports.services import PALARO_STATIC_EVENTS
     from teams.models import Team
 
     sports_comps = [c for c in competitions if c.kind != Competition.Kind.CULTURAL]
@@ -674,30 +729,27 @@ def build_sports_tally_matrix(competitions, category=''):
             status_display=team.get_status_display(),
         )
 
-    # Accumulate confirmed sports medals & points per (team, sport_type).
+    # Accumulate provisional and confirmed sports medals & points per (team, sport_type).
     if category != 'cultural' and events:
-        points_by_comp = {c.id: medal_points_for(c) for c in sports_comps}
         for ev in events:
             col_key = sport_id_to_col.get(ev.sport_type_id)
             if col_key is None:
                 continue
-            pmap = points_by_comp.get(ev.competition_id) or {}
-            for entry, medal in event_podium(ev):
-                atype = SPORT_MEDAL_TO_AWARD.get(medal)
-                if atype is None:
-                    continue
+            placements = _sports_placements(ev) if event_placements is None else event_placements.get(ev.pk, ())
+            for entry, atype, points, provisional in placements:
                 key, name = contestant_identity(team=entry.team, participant=entry.participant)
                 dept = entry.team.department if entry.team_id else ''
                 color = entry.team.color_theme if entry.team_id else ''
                 bucket = _ensure_row(key, name, department=dept, color_theme=color)
                 cell = bucket['cells'].setdefault(col_key, _blank_cell())
+                cell['provisional'] = cell.get('provisional', False) or provisional
                 if atype == Award.Type.GOLD_MEDAL:
                     cell['gold'] += 1
                 elif atype == Award.Type.SILVER_MEDAL:
                     cell['silver'] += 1
                 elif atype == Award.Type.BRONZE_MEDAL:
                     cell['bronze'] += 1
-                cell['points'] += pmap.get(atype, Decimal('0'))
+                cell['points'] += points
 
         # Accumulate completed match W-L-D records per (team, sport_type) (excluding byes).
         completed_entries = list(
@@ -840,11 +892,12 @@ def compute_overall_medal_tally(competitions=None, category=''):
         queryset = list(competitions)
 
     medals = []
+    event_placements = {}
     breakdown = []
     for competition in queryset:
         competition_medals = (
             list(_award_medals(competition))
-            + list(_sports_medals(competition))
+            + list(_sports_medals(competition, event_placements))
             + list(_standings_medals(competition))
         )
         medals.extend(competition_medals)
@@ -857,7 +910,7 @@ def compute_overall_medal_tally(competitions=None, category=''):
             'partial_rows': comp_partial['rows'],
             'matches_completed': comp_partial['totals']['matches_completed'],
             'champion': rows[0] if rows else comp_partial['totals']['leader'],
-            'medal_count': len(competition_medals),
+            'medal_count': sum(row['gold'] + row['silver'] + row['bronze'] for row in rows),
         })
 
     rows = _accumulate(medals, track_sources=True)
@@ -877,7 +930,7 @@ def compute_overall_medal_tally(competitions=None, category=''):
 
     medal_lookup = {row['key']: row for row in rows if 'key' in row}
     partial = compute_partial_match_tally(queryset, medal_lookup=medal_lookup)
-    sports_matrix = build_sports_tally_matrix(queryset, category=category)
+    sports_matrix = build_sports_tally_matrix(queryset, category=category, event_placements=event_placements)
 
     totals = {
         'gold': sum(row['gold'] for row in rows),
@@ -890,6 +943,7 @@ def compute_overall_medal_tally(competitions=None, category=''):
     return {
         'rows': rows,
         'champion': rows[0] if rows else partial['totals']['leader'],
+        'provisional': any(row['provisional'] for row in rows),
         'breakdown': breakdown,
         'totals': totals,
         'partial_rows': partial['rows'],

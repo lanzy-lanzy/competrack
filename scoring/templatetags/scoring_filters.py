@@ -40,3 +40,9 @@ def get_item(dictionary, key):
     if isinstance(dictionary, dict):
         return dictionary.get(key, {})
     return None
+
+
+@register.simple_tag
+def sports_placement_scale():
+    from scoring.services import SPORT_PLACEMENT_POINTS
+    return ' / '.join(str(value) for value in SPORT_PLACEMENT_POINTS)

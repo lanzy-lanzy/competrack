@@ -17,7 +17,7 @@
                         <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-300"></span>
                         Partial Tally
                     </span>
-                    {% elif tally.rows and tally.champion.provisional %}
+                    {% elif tally.rows and tally.provisional %}
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-100">
                         Provisional Standings
                     </span>
@@ -32,9 +32,7 @@
                     Comprehensive delegation standings, medal totals, and verified win&ndash;loss match records across Sports and Socio Cultural competitions.
                 </p>
                 <div class="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
-                    <span class="rounded-full border border-amber-200/30 bg-white/10 px-3 py-1.5 text-amber-100">Gold &middot; 10 pts</span>
-                    <span class="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-slate-100">Silver &middot; 5 pts</span>
-                    <span class="rounded-full border border-orange-200/30 bg-white/10 px-3 py-1.5 text-orange-100">Bronze &middot; 3 pts</span>
+                    {% if category != 'cultural' %}<span class="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-white">{% include "scoring/partials/sports_placement_scale.html" %}</span>{% endif %}
                 </div>
             </div>
             <div class="flex flex-wrap gap-2.5">
@@ -173,6 +171,7 @@
                         <td class="border-r border-slate-100 px-2.5 py-3 text-center tabular-nums">
                             {% if cell.points or cell.gold or cell.silver or cell.bronze %}
                                 <p class="font-display text-sm font-bold text-ink">{{ cell.points|floatformat:"-1" }}</p>
+                                {% if cell.provisional %}<span class="text-[10px] font-semibold text-amber-700">Provisional</span>{% endif %}
                                 <div class="mt-1 flex items-center justify-center gap-1 text-[10px] font-bold">
                                     {% if cell.gold %}<span class="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">{{ cell.gold }}G</span>{% endif %}
                                     {% if cell.silver %}<span class="rounded bg-slate-200 px-1.5 py-0.5 text-slate-700">{{ cell.silver }}S</span>{% endif %}
@@ -690,7 +689,7 @@
     <details class="rounded-xl border border-pine/15 bg-moss/50 p-5">
         <summary class="cursor-pointer text-[11px] font-bold uppercase tracking-wider text-pine">How standings are calculated</summary>
         <ul class="mt-2.5 space-y-1.5 text-sm text-slate-600">
-            <li><span class="font-semibold text-ink">Sport</span> &mdash; podium derived from completed matches: gold for the champion, silver for the runner-up, bronze for the third-placed team or participant.</li>
+            <li><span class="font-semibold text-ink">Sport</span> &mdash; current placements earn provisional medal points. Confirmed placements replace them.</li>
             <li><span class="font-semibold text-ink">Partial Tally</span> &mdash; live win&ndash;loss&ndash;draw standings derived from completed matches before final event placements are confirmed.</li>
             <li><span class="font-semibold text-ink">Judged</span> &mdash; podium taken from the weighted standings of a competition, unless medal awards were entered manually. Socio Cultural events show provisional medals as soon as a round has standings.</li>
             <li><span class="font-semibold text-ink">Award</span> &mdash; gold, silver, and bronze awards assigned through the awards page always take precedence.</li>

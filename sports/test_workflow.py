@@ -158,15 +158,52 @@ class TournamentWorkflowTest(TestCase):
         with self.assertRaises(ValueError):
             delete_bracket(event)
 
-    def test_confirmed_team_medals_count_once_and_reopening_removes_tally(self):
+    def test_fresh_sports_results_recalculate_partial_medal_points(self):
+        event = self.event('ROUND_ROBIN', 4)
+        generate_bracket(event)
+        matches = list(event.matches.order_by('round_number', 'pk')[:2])
+        self.assertFalse(compute_overall_medal_tally([self.competition])['rows'])
+        record_match_result(matches[0], {1: 10, 2: 4})
+        first = compute_overall_medal_tally([self.competition])
+        self.assertEqual([row['points'] for row in first['rows']], [10, 7])
+        record_match_result(matches[1], {1: 20, 2: 6})
+        updated = compute_overall_medal_tally([self.competition])
+        self.assertEqual(updated['champion']['key'], ('team', matches[1].entries.get(side=1).team_id))
+        self.assertEqual([row['points'] for row in updated['rows']], [10, 7, 5, 3])
+        self.assertEqual(updated['sports_matrix']['grand_totals']['points'], 25)
+        self.assertFalse(event.confirmed_awards.exists())
+
+    def test_six_sports_places_score_before_and_after_confirmation(self):
+        event = self.event('ROUND_ROBIN', 7)
+        generate_bracket(event)
+        self.finish(event)
+        for confirmed in (False, True):
+            if confirmed:
+                confirm_awards(event, self.admin)
+            tally = compute_overall_medal_tally([self.competition])
+            self.assertEqual([r['points'] for r in tally['rows']], [10, 7, 5, 3, 2, 1])
+            self.assertEqual(tally['breakdown'][0]['medal_count'], 3)
+            self.assertEqual(tally['sports_matrix']['grand_totals']['points'], 28)
+            self.assertEqual(tally['provisional'], not confirmed)
+
+    def test_provisional_points_are_replaced_on_confirmation_and_restored_on_reopen(self):
         event = self.event('SINGLE_ELIMINATION', 2)
         generate_bracket(event)
         self.finish(event)
-        self.assertEqual(compute_overall_medal_tally([self.competition])['totals']['gold'], 0)
+        tally = compute_overall_medal_tally([self.competition])
+        self.assertEqual(tally['totals']['gold'], 1)
+        self.assertTrue(tally['champion']['provisional'])
+        self.assertFalse(event.confirmed_awards.exists())
         confirm_awards(event, self.admin)
-        self.assertEqual(compute_overall_medal_tally([self.competition])['totals']['gold'], 1)
+        confirmed = compute_overall_medal_tally([self.competition])
+        self.assertEqual(confirmed['totals']['gold'], 1)
+        self.assertFalse(confirmed['provisional'])
+        self.assertEqual(confirmed['champion']['points'], tally['champion']['points'])
         reopen_event(event, self.admin, 'Review')
-        self.assertEqual(compute_overall_medal_tally([self.competition])['totals']['gold'], 0)
+        tally = compute_overall_medal_tally([self.competition])
+        self.assertEqual(tally['totals']['gold'], 1)
+        self.assertTrue(tally['champion']['provisional'])
+        self.assertFalse(event.confirmed_awards.exists())
 
     def test_management_pages_render_and_confirmation_requires_authorized_role(self):
         event = self.event('BEST_OF', 2)

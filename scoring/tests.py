@@ -1111,9 +1111,13 @@ class OverallMedalTallyTest(TestCase):
         MatchEntry.objects.create(match=match, team=team_b, side=2, score=Decimal('74'), is_winner=False)
 
         tally = compute_overall_medal_tally()
-        self.assertEqual(tally['rows'], [])
+        self.assertEqual([row['points'] for row in tally['rows']], [10, 7])
+        matrix = tally['sports_matrix']
+        col = next(i for i, col in enumerate(matrix['columns']) if col['name'] == sport_type.name)
+        self.assertEqual(matrix['rows'][0]['cells'][col]['points'], 10)
+        self.assertTrue(matrix['rows'][0]['cells'][col]['provisional'])
         self.assertEqual(len(tally['partial_rows']), 2)
-        self.assertEqual(tally['champion'], tally['partial_rows'][0])
+        self.assertEqual(tally['champion']['key'], tally['partial_rows'][0]['key'])
         self.assertEqual(tally['partial_rows'][0]['name'], 'Pine Eagles')
         self.assertEqual((tally['partial_rows'][0]['wins'], tally['partial_rows'][0]['losses']), (1, 0))
         self.assertEqual(tally['partial_rows'][1]['name'], 'Cedar Hawks')
@@ -1127,9 +1131,10 @@ class OverallMedalTallyTest(TestCase):
         self.assertNotContains(response, 'No medals to tally yet')
 
         for page in (response, self.client.get(reverse('medal_tally', args=[self.sport_comp.pk]))):
-            card = page.content.decode().split('>Overall Champion</p>', 1)[1].split('</section>', 1)[0]
+            self.assertContains(page, 'Overall Champion')
+            card = page.content.decode().split('Overall Champion', 1)[1].split('</h2>', 1)[0]
             self.assertIn('Pine Eagles', card)
-            self.assertIn('Provisional leader', card)
+            self.assertContains(page, 'Provisional')
 
     def test_overall_tally_renders_distinct_team_color_identity(self):
         from sports.models import Match, MatchEntry, SportType, SportsEvent
