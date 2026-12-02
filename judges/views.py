@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import Q
 
 from competitions.models import Competition, Round
 from participants.models import Participant
@@ -223,17 +224,18 @@ def judge_history(request):
 def judge_dashboard(request):
     judge = get_object_or_404(Judge, user=request.user)
 
-    assigned_competitions = Competition.objects.filter(
-        status='ACTIVE',
-        judge_assignments__judge=judge,
-        judge_assignments__status='ACTIVE'
-    ).exclude(kind=Competition.Kind.SPORTS).prefetch_related('rounds')
+    assignments = JudgeAssignment.objects.filter(
+        judge=judge, status='ACTIVE',
+    ).filter(
+        Q(competition__status='ACTIVE') | Q(rounds__status='ONGOING')
+    ).exclude(competition__kind=Competition.Kind.SPORTS).select_related('competition').distinct()
 
     competition_data = []
-    for competition in assigned_competitions:
-        assigned_rounds = competition.rounds.filter(
-            judge_assignments__judge=judge
-        ).order_by('order')
+    for assignment in assignments:
+        competition = assignment.competition
+        assigned_rounds = assignment.rounds.filter(competition=competition)
+        if competition.status != 'ACTIVE':
+            assigned_rounds = assigned_rounds.filter(status='ONGOING')
 
         competition_data.append({
             'competition': competition,

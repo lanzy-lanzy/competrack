@@ -120,6 +120,27 @@ class CalculateRankingsTest(BaseScoringTest):
 
 
 class ScoringPanelViewTest(BaseScoringTest):
+    def test_judge_can_reach_and_score_ongoing_round_in_completed_competition(self):
+        self.competition.status = 'COMPLETED'
+        self.competition.save(update_fields=['status'])
+        ParticipantCompetition.objects.create(
+            participant=self.participant, competition=self.competition, number=1,
+        )
+        self.client.force_login(self.judge_user)
+        panel = reverse('scoring_panel', args=[self.round.pk])
+        dashboard = self.client.get(reverse('judge_dashboard'))
+        self.assertContains(dashboard, f'href="{panel}"', msg_prefix='Missing round link')
+        self.assertContains(self.client.get(panel), 'Submit Scores')
+        response = self.client.post(panel, {
+            'participant_id': self.participant.pk,
+            f'score_{self.participant.pk}_{self.criterion.pk}': '85',
+        })
+        self.assertRedirects(response, panel)
+        self.assertTrue(Score.objects.filter(
+            judge=self.judge, criterion=self.criterion, participant=self.participant,
+            score=Decimal('85'), status='SUBMITTED',
+        ).exists())
+
     def test_requires_login(self):
         resp = self.client.get(reverse('scoring_panel', args=[self.round.id]))
         self.assertEqual(resp.status_code, 302)
