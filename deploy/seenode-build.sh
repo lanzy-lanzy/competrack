@@ -8,4 +8,4 @@ trap 'rm -f "$requirements"' EXIT
 sed '/^mysqlclient==/d' requirements.txt > "$requirements"
 python -m pip install -r "$requirements" 'gunicorn==25.1.0' 'whitenoise==6.12.0'
 
-DATABASE_URL= DB_ENGINE=sqlite python manage.py collectstatic --noinput
+DJANGO_SETTINGS_MODULE=scoring_system.settings DATABASE_URL= DB_ENGINE=sqlite python manage.py collectstatic --noinput
