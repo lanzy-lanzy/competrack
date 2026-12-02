@@ -94,7 +94,7 @@
 
     <div data-tally-overview class="space-y-6">
     {% if tally.champion %}
-    <section class="relative overflow-hidden rounded-xl border border-amber-200/90 border-l-4 border-l-amber-500 bg-gradient-to-r from-amber-50/80 via-white to-white p-6 shadow-soft sm:p-7">
+    <section class="relative overflow-hidden rounded-xl border border-pine/20 border-l-4 border-l-pine bg-moss p-6 shadow-soft sm:p-7">
         <svg class="pointer-events-none absolute right-6 top-6 h-20 w-20 text-amber-200/60" fill="none" stroke="currentColor" stroke-width="1" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8M12 17v4M7 4h10v8a5 5 0 01-10 0V4zM7 6H4v3a4 4 0 004 4m9-7h3v3a4 4 0 01-4 4"/></svg>
         <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-700">Overall Champion</p>
         <h2 class="mt-1.5 flex items-center gap-2.5 font-display text-2xl font-semibold text-ink sm:text-3xl">
@@ -269,7 +269,7 @@
     {% if tally.rows %}
     <!-- ===== Delegation Rankings Table ===== -->
     <section class="records-panel overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-soft" aria-labelledby="tally-rankings-title">
-        <div class="border-b border-slate-200/80 bg-paper/60 px-5 py-4 sm:px-6">
+        <div class="border-b border-slate-200/80 bg-moss px-5 py-4 sm:px-6">
             <h2 id="tally-rankings-title" class="font-display text-xl font-semibold text-ink">Overall Tally</h2>
             <p class="mt-0.5 text-xs text-slate-500">Official medal totals, points, and match win&ndash;loss records side by side.</p>
         </div>
@@ -330,23 +330,23 @@
 
     <!-- ===== Official / Provisional Medal Tally KPI Grid ===== -->
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="records-panel records-metric rounded-xl border border-slate-200/90 bg-white p-5 shadow-soft">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Delegations</p>
+        <div class="records-panel records-metric rounded-xl border border-pine/15 bg-moss p-5 shadow-soft">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-pine-deep">Delegations</p>
             <p class="mt-1.5 font-display text-2xl font-semibold tabular-nums text-ink">{{ tally.rows|length }}</p>
             <p class="mt-1 text-xs text-slate-500">Ranked on the overall board</p>
         </div>
-        <div class="records-panel records-metric rounded-xl border border-slate-200/90 bg-white p-5 shadow-soft">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Competitions</p>
+        <div class="records-panel records-metric rounded-xl border border-pine/15 bg-moss p-5 shadow-soft">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-pine-deep">Competitions</p>
             <p class="mt-1.5 font-display text-2xl font-semibold tabular-nums text-ink">{{ tally.breakdown|length }}</p>
             <p class="mt-1 text-xs text-slate-500">Counted towards the tally</p>
         </div>
-        <div class="records-panel records-metric rounded-xl border border-slate-200/90 bg-white p-5 shadow-soft">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">From Sport Events</p>
+        <div class="records-panel records-metric rounded-xl border border-pine/15 bg-moss p-5 shadow-soft">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-pine-deep">From Sport Events</p>
             <p class="mt-1.5 font-display text-2xl font-semibold tabular-nums text-pine">{{ tally.totals.sports }}</p>
             <p class="mt-1 text-xs text-slate-500">Podiums derived from match results</p>
         </div>
-        <div class="records-panel records-metric rounded-xl border border-slate-200/90 bg-white p-5 shadow-soft">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">From Judged Events</p>
+        <div class="records-panel records-metric rounded-xl border border-pine/15 bg-moss p-5 shadow-soft">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-pine-deep">From Judged Events</p>
             <p class="mt-1.5 font-display text-2xl font-semibold tabular-nums text-ink">{{ tally.totals.award|add:tally.totals.standings }}</p>
             <p class="mt-1 text-xs text-slate-500">Awards and final standings</p>
         </div>
@@ -548,18 +548,18 @@
 
     <!-- Partial KPI Grid -->
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-xl border border-slate-200/90 bg-white p-5 shadow-soft">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Active Contestants</p>
+        <div class="rounded-xl border border-pine/15 bg-moss p-5 shadow-soft">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-pine-deep">Active Contestants</p>
             <p class="mt-1.5 font-display text-2xl font-semibold tabular-nums text-ink">{{ tally.partial_totals.contestants }}</p>
             <p class="mt-1 text-xs text-slate-500">With recorded match outcomes</p>
         </div>
-        <div class="rounded-xl border border-slate-200/90 bg-white p-5 shadow-soft">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Completed Matches</p>
+        <div class="rounded-xl border border-pine/15 bg-moss p-5 shadow-soft">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-pine-deep">Completed Matches</p>
             <p class="mt-1.5 font-display text-2xl font-semibold tabular-nums text-pine">{{ tally.partial_totals.matches_completed }}</p>
             <p class="mt-1 text-xs text-slate-500">Verified results counted</p>
         </div>
-        <div class="rounded-xl border border-slate-200/90 bg-white p-5 shadow-soft">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Win / Loss / Draw</p>
+        <div class="rounded-xl border border-pine/15 bg-moss p-5 shadow-soft">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-pine-deep">Win / Loss / Draw</p>
             <p class="mt-1.5 font-display text-2xl font-semibold tabular-nums text-ink">
                 <span class="text-emerald-700">{{ tally.partial_totals.wins }}</span>
                 <span class="text-slate-300">/</span>
@@ -569,8 +569,8 @@
             </p>
             <p class="mt-1 text-xs text-slate-500">Total recorded outcomes</p>
         </div>
-        <div class="rounded-xl border border-slate-200/90 bg-white p-5 shadow-soft">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pending Finals</p>
+        <div class="rounded-xl border border-pine/15 bg-moss p-5 shadow-soft">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-pine-deep">Pending Finals</p>
             <p class="mt-1.5 font-display text-2xl font-semibold tabular-nums text-amber-700">{{ pending|length }}</p>
             <p class="mt-1 text-xs text-slate-500">Competitions awaiting final podiums</p>
         </div>
