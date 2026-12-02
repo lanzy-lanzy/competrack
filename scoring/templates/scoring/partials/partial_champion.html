@@ -1,0 +1,8 @@
+<section class="rounded-xl border border-pine/20 border-l-4 border-l-pine bg-moss p-6 shadow-soft">
+    <p class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Overall Champion</p>
+    <h2 class="mt-1 flex items-center gap-2 font-display text-2xl font-semibold text-ink">
+        {% if champion.color_theme %}<span class="h-4 w-4 rounded-full ring-1 ring-black/15" style="background: {{ champion.color_theme }};"></span>{% endif %}
+        <span>{{ champion.name }}</span>
+    </h2>
+    <p class="mt-2 text-sm text-slate-600">Provisional leader &middot; {{ champion.wins }}W-{{ champion.losses }}L{% if champion.draws %}-{{ champion.draws }}D{% endif %}</p>
+</section>

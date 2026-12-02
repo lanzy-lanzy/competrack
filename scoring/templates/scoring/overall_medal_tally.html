@@ -93,7 +93,9 @@
     </form>
 
     <div data-tally-overview class="space-y-6">
-    {% if tally.champion %}
+    {% if tally.partial_rows and not tally.rows %}
+    {% include 'scoring/partials/partial_champion.html' with champion=tally.champion only %}
+    {% elif tally.champion %}
     <section class="relative overflow-hidden rounded-xl border border-pine/20 border-l-4 border-l-pine bg-moss p-6 shadow-soft sm:p-7">
         <svg class="pointer-events-none absolute right-6 top-6 h-20 w-20 text-amber-200/60" fill="none" stroke="currentColor" stroke-width="1" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8M12 17v4M7 4h10v8a5 5 0 01-10 0V4zM7 6H4v3a4 4 0 004 4m9-7h3v3a4 4 0 01-4 4"/></svg>
         <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-700">Overall Champion</p>

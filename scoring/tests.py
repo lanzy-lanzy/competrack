@@ -1095,6 +1095,7 @@ class OverallMedalTallyTest(TestCase):
         tally = compute_overall_medal_tally()
         self.assertEqual(tally['rows'], [])
         self.assertEqual(len(tally['partial_rows']), 2)
+        self.assertEqual(tally['champion'], tally['partial_rows'][0])
         self.assertEqual(tally['partial_rows'][0]['name'], 'Pine Eagles')
         self.assertEqual((tally['partial_rows'][0]['wins'], tally['partial_rows'][0]['losses']), (1, 0))
         self.assertEqual(tally['partial_rows'][1]['name'], 'Cedar Hawks')
@@ -1106,6 +1107,11 @@ class OverallMedalTallyTest(TestCase):
         self.assertContains(response, 'Pine Eagles')
         self.assertContains(response, 'Cedar Hawks')
         self.assertNotContains(response, 'No medals to tally yet')
+
+        for page in (response, self.client.get(reverse('medal_tally', args=[self.sport_comp.pk]))):
+            card = page.content.decode().split('>Overall Champion</p>', 1)[1].split('</section>', 1)[0]
+            self.assertIn('Pine Eagles', card)
+            self.assertIn('Provisional leader', card)
 
     def test_overall_tally_renders_distinct_team_color_identity(self):
         from sports.models import Match, MatchEntry, SportType, SportsEvent

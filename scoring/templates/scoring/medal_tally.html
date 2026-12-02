@@ -205,6 +205,7 @@
     </section>
 
     {% elif overall.partial_rows %}
+    {% include 'scoring/partials/partial_champion.html' with champion=overall.champion only %}
     <!-- ===== Partial Tally Mode for This Competition ===== -->
     <div role="status" class="flex flex-col gap-3 rounded-xl border border-amber-200/90 border-l-4 border-l-amber-500 bg-amber-50/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div>

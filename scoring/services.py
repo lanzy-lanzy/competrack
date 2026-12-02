@@ -845,7 +845,7 @@ def compute_overall_medal_tally(competitions=None, category=''):
             'rows': rows,
             'partial_rows': comp_partial['rows'],
             'matches_completed': comp_partial['totals']['matches_completed'],
-            'champion': rows[0] if rows else None,
+            'champion': rows[0] if rows else comp_partial['totals']['leader'],
             'medal_count': len(competition_medals),
         })
 
@@ -878,7 +878,7 @@ def compute_overall_medal_tally(competitions=None, category=''):
     }
     return {
         'rows': rows,
-        'champion': rows[0] if rows else None,
+        'champion': rows[0] if rows else partial['totals']['leader'],
         'breakdown': breakdown,
         'totals': totals,
         'partial_rows': partial['rows'],
