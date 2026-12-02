@@ -125,7 +125,6 @@
     {% endif %}
 
     {% for yt in yearly_tallies %}
-    <div {% if not selected_year %}hidden{% endif %}>
     {% if yt.tally.sports_matrix.columns and yt.tally.sports_matrix.rows %}
     <!-- ===== Overall Tally {{ yt.year }} ===== -->
     <section class="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-soft" aria-labelledby="sports-matrix-title-{{ yt.year }}">
@@ -265,7 +264,6 @@
         </div>
     </section>
     {% endif %}
-    </div>
     {% endfor %}
 
     {% if tally.rows %}

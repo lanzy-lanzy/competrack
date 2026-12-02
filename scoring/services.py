@@ -609,6 +609,24 @@ def build_sports_tally_matrix(competitions, category=''):
                 label = static_labels.get(slug, comp.name) if slug else comp.name
                 col_map[col_key] = {'id': col_key, 'name': label, 'kind': 'cultural'}
 
+    # Awards and judged standings can also belong to a competition without
+    # a specific sport event. Keep their points in a named competition column.
+    competition_medals = []
+    for comp in competitions:
+        cultural = comp.kind == Competition.Kind.CULTURAL
+        if (cultural and category == 'sports') or (not cultural and category == 'cultural'):
+            continue
+        medals = list(_award_medals(comp)) + list(_standings_medals(comp))
+        if not medals:
+            continue
+        if cultural:
+            slug = (comp.cultural_event_type or '').strip()
+            col_key = ('cultural', slug) if slug else ('cultural_comp', comp.id)
+        else:
+            col_key = sport_name_to_col.get(comp.name.strip().lower(), ('competition', comp.id))
+            col_map.setdefault(col_key, {'id': col_key, 'name': comp.name, 'kind': 'sports'})
+        competition_medals.append((col_key, medals))
+
     columns = list(col_map.values())
     if not columns:
         return {'columns': [], 'rows': [], 'column_totals': [], 'grand_totals': {}}
@@ -713,24 +731,17 @@ def build_sports_tally_matrix(competitions, category=''):
                     cell['losses'] += 1
                 cell['played'] += 1
 
-    # Accumulate Socio Cultural medals & points per (team/delegation, cultural event).
-    if category != 'sports' and cultural_comps:
-        for comp in cultural_comps:
-            slug = (comp.cultural_event_type or '').strip()
-            col_key = ('cultural', slug) if slug else ('cultural_comp', comp.id)
-            if col_key not in col_map:
-                continue
-            comp_medals = list(_award_medals(comp)) + list(_standings_medals(comp))
-            for key, name, atype, _source, pts, _recipient, _prov in comp_medals:
-                bucket = _ensure_row(key, name)
-                cell = bucket['cells'].setdefault(col_key, _blank_cell())
-                if atype == Award.Type.GOLD_MEDAL:
-                    cell['gold'] += 1
-                elif atype == Award.Type.SILVER_MEDAL:
-                    cell['silver'] += 1
-                elif atype == Award.Type.BRONZE_MEDAL:
-                    cell['bronze'] += 1
-                cell['points'] += pts
+    for col_key, medals in competition_medals:
+        for key, name, atype, _source, pts, _recipient, _prov in medals:
+            bucket = _ensure_row(key, name)
+            cell = bucket['cells'].setdefault(col_key, _blank_cell())
+            if atype == Award.Type.GOLD_MEDAL:
+                cell['gold'] += 1
+            elif atype == Award.Type.SILVER_MEDAL:
+                cell['silver'] += 1
+            elif atype == Award.Type.BRONZE_MEDAL:
+                cell['bronze'] += 1
+            cell['points'] += pts
 
     matrix_rows = []
     for bucket in row_buckets.values():

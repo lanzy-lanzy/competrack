@@ -1001,6 +1001,24 @@ class OverallMedalTallyTest(TestCase):
         self.assertContains(response, reverse('overall_medal_tally'))
         self.assertNotContains(response, reverse('export_medal_tally_csv'))
 
+    def test_manual_sports_medal_points_reach_the_yearly_table(self):
+        self.sport_comp.kind = Competition.Kind.SPORTS
+        self.sport_comp.save(update_fields=['kind'])
+        team = Team.objects.create(name='Owls', created_by=self.admin)
+        award = Award.objects.create(
+            competition=self.sport_comp, name='Gold', type=Award.Type.GOLD_MEDAL,
+        )
+        AwardRecipient.objects.create(
+            award=award, team=team, recipient_type=AwardRecipient.RecipientType.TEAM,
+        )
+        response = self.client.get(reverse('overall_medal_tally'), {'category': 'sports'})
+        matrix = response.context['yearly_tallies'][0]['tally']['sports_matrix']
+        column = next(i for i, col in enumerate(matrix['columns']) if col['name'] == self.sport_comp.name)
+        row = next(row for row in matrix['rows'] if row['name'] == team.name)
+        self.assertEqual(row['cells'][column]['gold'], 1)
+        self.assertEqual(row['cells'][column]['points'], self.sport_comp.gold_points)
+        self.assertEqual(row['points'], response.context['tally']['champion']['points'])
+
     def test_overall_tally_groups_and_labels_by_year(self):
         self._add_sports_podium()
         comp_2027 = Competition.objects.create(
