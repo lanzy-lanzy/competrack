@@ -1,21 +1,19 @@
 import os
 
+from django.core.exceptions import ImproperlyConfigured
+
 from .settings import *
 
 
 SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 DEBUG = False
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': os.environ.get('SQLITE_PATH') or BASE_DIR / 'db.sqlite3',
-    },
-}
+if not DATABASE_URL or DATABASES['default']['ENGINE'] != 'django.db.backends.postgresql':
+    raise ImproperlyConfigured('Seenode requires a PostgreSQL DATABASE_URL.')
 
 ALLOWED_HOSTS = [
-    'competrack.seenode.app',
-    'sports-cultural-competition-system.seenode.app',
+    host.strip() for host in os.environ.get('DJANGO_ALLOWED_HOSTS', 'competrack.seenode.app').split(',')
+    if host.strip()
 ]
 CSRF_TRUSTED_ORIGINS = [f'https://{host}' for host in ALLOWED_HOSTS]
 SESSION_COOKIE_SECURE = True
