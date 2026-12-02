@@ -253,6 +253,8 @@ class RegistrationTest(TestCase):
         resp = self.client.get(reverse('register_for_event'))
         self.assertIn('team', resp.context['form'].fields)
         self.assertContains(resp, 'name="team"')
+        self.assertEqual(resp.context['form'].initial.get('team'), team.pk)
+        self.assertContains(resp, f'<option value="{team.pk}" selected>', html=False)
 
     def test_start_review_moves_pending_to_under_review(self):
         registration = EventRegistration.objects.create(

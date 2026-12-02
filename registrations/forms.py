@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Q
 
 from accounts.access import get_user_role
 from accounts.models import UserProfile
@@ -80,14 +81,22 @@ class EventRegistrationForm(forms.Form):
         # selection on their profile, so the dropdown is never shown to them.
         is_team_manager = user is not None and get_user_role(user) == UserProfile.Role.TEAM_MANAGER
         if is_team_manager:
-            self.fields['team'].queryset = Team.objects.filter(
-                staff_assignments__user=user,
+            managed_teams = Team.objects.filter(
+                Q(staff_assignments__user=user) | Q(created_by=user),
                 status=Team.Status.APPROVED,
             ).distinct().order_by('name')
+            self.fields['team'].queryset = managed_teams
         if not is_team_manager or not self.fields['team'].queryset.exists():
             self.fields.pop('team')
         elif is_team_manager:
             self.fields['team'].required = True
+            self.fields['team'].empty_label = None
+            default_team = (
+                self.fields['team'].queryset.filter(created_by=user).order_by('-created_at').first()
+                or self.fields['team'].queryset.first()
+            )
+            if default_team is not None and not self.initial.get('team'):
+                self.initial['team'] = default_team.pk
         for field in self.fields.values():
             field.widget.attrs['class'] = INPUT_CLASS
 
