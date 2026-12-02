@@ -27,16 +27,26 @@ load_dotenv(BASE_DIR / '.env')
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-local-development-only')
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or os.environ.get('SECRET_KEY') or 'django-insecure-local-development-only'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('1', 'true', 'yes')
+DEBUG = (os.environ.get('DJANGO_DEBUG') or os.environ.get('DEBUG') or 'True').lower() in ('1', 'true', 'yes')
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '*').split(',')
-    if host.strip()
+_raw_hosts = os.environ.get('DJANGO_ALLOWED_HOSTS') or os.environ.get('ALLOWED_HOSTS') or '*'
+ALLOWED_HOSTS = [host.strip() for host in _raw_hosts.split(',') if host.strip()]
+for _seenode_host in ('competrack.seenode.app', '.seenode.app', 'localhost', '127.0.0.1'):
+    if '*' not in ALLOWED_HOSTS and _seenode_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_seenode_host)
+
+_raw_csrf = os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '')
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip() for origin in _raw_csrf.split(',') if origin.strip()
 ]
+for _trusted in ('https://competrack.seenode.app', 'https://*.seenode.app'):
+    if _trusted not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_trusted)
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
 # Application definition
@@ -67,6 +77,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -104,9 +115,15 @@ WSGI_APPLICATION = 'scoring_system.wsgi.application'
 # The active backend is picked by DB_ENGINE in .env. Leave it unset to fall
 # back to the local XAMPP MySQL/MariaDB server.
 
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 DB_ENGINE = os.environ.get('DB_ENGINE', 'mysql').lower()
 
-if DB_ENGINE == 'sqlite':
+if DATABASE_URL:
+    import dj_database_url
+    DATABASES = {
+        'default': dj_database_url.parse(DATABASE_URL, conn_max_age=600)
+    }
+elif DB_ENGINE == 'sqlite':
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
@@ -114,11 +131,11 @@ if DB_ENGINE == 'sqlite':
         }
     }
 else:
-    MYSQL_DATABASE = os.environ.get('MYSQL_DATABASE', 'competition_hub')
-    MYSQL_HOST = os.environ.get('MYSQL_HOST', '127.0.0.1')
-    MYSQL_PORT = int(os.environ.get('MYSQL_PORT', '3306'))
-    MYSQL_USER = os.environ.get('MYSQL_USER', 'root')
-    MYSQL_PASSWORD = os.environ.get('MYSQL_PASSWORD', '')
+    MYSQL_DATABASE = os.environ.get('MYSQL_DATABASE') or os.environ.get('DB_NAME') or 'competition_hub'
+    MYSQL_HOST = os.environ.get('MYSQL_HOST') or os.environ.get('DB_HOST') or '127.0.0.1'
+    MYSQL_PORT = int(os.environ.get('MYSQL_PORT') or os.environ.get('DB_PORT') or '3306')
+    MYSQL_USER = os.environ.get('MYSQL_USER') or os.environ.get('DB_USER') or 'root'
+    MYSQL_PASSWORD = os.environ.get('MYSQL_PASSWORD') if 'MYSQL_PASSWORD' in os.environ else os.environ.get('DB_PASSWORD', '')
 
     DATABASES = {
         'default': {
@@ -144,6 +161,8 @@ else:
 
     def _ensure_mysql_database():
         """Create the MySQL database on the local server if it does not exist."""
+        if MYSQL_HOST not in ('127.0.0.1', 'localhost'):
+            return
         try:
             import MySQLdb
             connection = MySQLdb.connect(host=MYSQL_HOST, port=MYSQL_PORT, user=MYSQL_USER, password=MYSQL_PASSWORD)
@@ -234,11 +253,19 @@ SEMAPHORE_NOTIFY_TEAM_PLAYERS = _env_bool('SEMAPHORE_NOTIFY_TEAM_PLAYERS', False
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATICFILES_DIRS = [
     os.path.join(BASE_DIR, 'static')
 ]
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+    },
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
