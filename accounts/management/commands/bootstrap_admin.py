@@ -8,8 +8,9 @@ from django.db import IntegrityError, transaction
 
 
 class Command(BaseCommand):
-    help = 'Create the deployment administrator when bootstrap credentials are supplied.'
+    help = 'Create the configured superuser or sync its password with the deployment secret.'
 
+    @transaction.atomic
     def handle(self, *args, **options):
         username = os.environ.get('DJANGO_SUPERUSER_USERNAME', '').strip()
         password = os.environ.get('DJANGO_SUPERUSER_PASSWORD', '')
@@ -20,7 +21,7 @@ class Command(BaseCommand):
 
         User = get_user_model()
         email = os.environ.get('DJANGO_SUPERUSER_EMAIL', '').strip()
-        existing = User.objects.filter(username=username).first()
+        existing = User.objects.select_for_update().filter(username=username).first()
         if existing is None:
             try:
                 with transaction.atomic():
@@ -31,8 +32,17 @@ class Command(BaseCommand):
             except ValidationError as exc:
                 raise CommandError(' '.join(exc.messages)) from None
             except IntegrityError:
-                existing = User.objects.filter(username=username).first()
+                existing = User.objects.select_for_update().filter(username=username).first()
                 if existing is None:
                     raise
         if not existing.is_superuser:
             raise CommandError('The requested administrator username is already in use.')
+        if existing.check_password(password):
+            return
+        try:
+            validate_password(password, existing)
+        except ValidationError as exc:
+            raise CommandError(' '.join(exc.messages)) from None
+        existing.set_password(password)
+        existing.save(update_fields=['password'])
+        self.stdout.write('Deployment administrator password updated.')
