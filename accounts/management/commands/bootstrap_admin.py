@@ -10,8 +10,22 @@ from django.db import IntegrityError, transaction
 class Command(BaseCommand):
     help = 'Create the configured superuser or sync its password with the deployment secret.'
 
-    @transaction.atomic
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--warn-on-invalid', action='store_true',
+            help='Keep the service available when administrator settings are invalid.',
+        )
+
     def handle(self, *args, **options):
+        try:
+            self.sync_admin()
+        except CommandError as exc:
+            if not options['warn_on_invalid']:
+                raise
+            self.stderr.write(f'Administrator configuration skipped: {exc}')
+
+    @transaction.atomic
+    def sync_admin(self):
         username = os.environ.get('DJANGO_SUPERUSER_USERNAME', '').strip()
         password = os.environ.get('DJANGO_SUPERUSER_PASSWORD', '')
         if not username and not password:
